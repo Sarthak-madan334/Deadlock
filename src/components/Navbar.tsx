@@ -25,75 +25,72 @@ export default function Navbar({ subject, verdictColor, verdict, onNewAnalysis, 
 
   return (
     <div style={{ position: 'sticky', top: 0, zIndex: 100 }}>
-      {/* Top bar */}
+      {/* Top bar & Nav tabs combined */}
       <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '14px 24px', borderBottom: '1px solid var(--border)',
+        display: 'flex', flexDirection: 'column',
+        padding: '8px 16px 0', borderBottom: '1px solid var(--border)',
         background: 'var(--bg2)',
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <span style={{ fontSize: 16, fontWeight: 900, letterSpacing: '-0.02em', color: 'var(--red)', fontFamily: 'var(--mono)' }}>
-            DEADLOCK
-          </span>
-          <div style={{ width: 1, height: 20, background: 'var(--border)' }} />
-          {subject && (
-            <span style={{
-              fontSize: 12, fontFamily: 'var(--mono)', color: 'var(--text2)',
-              maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-              textTransform: 'uppercase', letterSpacing: '0.1em'
-            }}>
-              {subject.length > 60 ? subject.substring(0, 60) + '...' : subject}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <span style={{ fontSize: 21, fontWeight: 900, letterSpacing: '-0.03em', color: 'var(--red)', fontFamily: 'var(--mono)' }}>
+              DEADLOCK
             </span>
-          )}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span className={`status-chip ${analyzing ? 'danger animate-pulse' : chipClass}`}>
-            ● {analyzing ? 'ANALYZING' : verdict?.toUpperCase()}
-          </span>
+            <span className={`status-chip ${analyzing ? 'danger animate-pulse' : chipClass}`}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: '4px',
+                    background: analyzing ? 'var(--red)' : verdictColor === 'green' ? 'var(--green)' : verdictColor === 'amber' ? 'var(--amber)' : 'var(--red)',
+                    color: 'white', padding: '5px 9px', borderRadius: '12px'
+                  }}>
+              {verdictColor === 'green' && !analyzing ? (
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4L19 6" /></svg>
+              ) : (
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+              )}
+              {analyzing ? 'ANALYZING' : verdict?.toUpperCase()}
+            </span>
+          </div>
           {onNewAnalysis && (
-            <button
-              onClick={onNewAnalysis}
-              style={{
-                background: 'transparent', border: '1px solid var(--border)',
-                borderRadius: 6, padding: '6px 12px', color: 'var(--text3)',
-                cursor: 'pointer', fontSize: 12, transition: 'all 0.2s', fontFamily: 'var(--font)'
-              }}
-              onMouseOver={e => (e.currentTarget.style.color = 'var(--text)')}
-              onMouseOut={e => (e.currentTarget.style.color = 'var(--text3)')}
-            >
-              New Analysis
-            </button>
-          )}
+             <button
+               onClick={onNewAnalysis}
+               style={{
+                 background: 'transparent', border: '1px solid var(--border)',
+                 borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text3)',
+                 cursor: 'pointer', transition: 'all 0.2s'
+               }}
+             >
+               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+             </button>
+           )}
         </div>
-      </div>
 
-      {/* Nav tabs */}
-      {onTabChange && (
-        <div style={{
-          display: 'flex', gap: 2, padding: '0 24px',
-          borderBottom: '1px solid var(--border)', background: 'var(--bg2)',
-          overflowX: 'auto',
-        }}>
-          {TABS.map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => onTabChange(tab.id)}
-              style={{
-                padding: '12px 18px', fontSize: 12, fontWeight: 500,
-                color: activeTab === tab.id ? 'var(--text)' : 'var(--text3)',
-                cursor: 'pointer', background: 'transparent', border: 'none',
-                borderBottom: `2px solid ${activeTab === tab.id ? 'var(--red)' : 'transparent'}`,
-                transition: 'all 0.2s', whiteSpace: 'nowrap', letterSpacing: '0.03em',
-                fontFamily: 'var(--font)',
-              }}
-              onMouseOver={e => { if (activeTab !== tab.id) e.currentTarget.style.color = 'var(--text2)'; }}
-              onMouseOut={e => { if (activeTab !== tab.id) e.currentTarget.style.color = 'var(--text3)'; }}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      )}
+        {/* Nav tabs */}
+        {onTabChange && (
+          <div style={{
+            display: 'flex', gap: 16,
+            overflowX: 'auto',
+            scrollbarWidth: 'none',
+            msOverflowStyle: 'none',
+          }}>
+            {TABS.map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => onTabChange(tab.id)}
+                style={{
+                  padding: '8px 4px', fontSize: 13, fontWeight: 500,
+                  color: activeTab === tab.id ? 'var(--text)' : 'var(--text3)',
+                  cursor: 'pointer', background: 'transparent', border: 'none',
+                  borderBottom: `2px solid ${activeTab === tab.id ? 'var(--red)' : 'transparent'}`,
+                  transition: 'all 0.2s', whiteSpace: 'nowrap',
+                  minHeight: '44px',
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

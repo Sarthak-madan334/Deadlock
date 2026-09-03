@@ -110,7 +110,7 @@ export default function Hero() {
 
         {/* Title */}
         <h1 style={{
-          fontSize: 'clamp(52px, 10vw, 88px)', fontWeight: 900, lineHeight: 0.95,
+          fontSize: 'clamp(60px, 11vw, 104px)', fontWeight: 900, lineHeight: 0.95,
           letterSpacing: '-0.04em', marginBottom: '1.5rem', animation: 'glitch 4s 1s infinite'
         }}>
           DEAD<span style={{ color: 'var(--red)' }}>LOCK</span>

@@ -59,7 +59,9 @@ export interface AnalysisResult {
   finalRecommendation: string;
 }
 
-export const SYSTEM_PROMPT = `You are DEADLOCK, an elite multi-agent AI failure intelligence system. You must analyze the given business idea/plan with extreme rigor and identify all potential failure modes.
+export const SYSTEM_PROMPT = `You are DEADLOCK, an elite multi-agent AI failure intelligence system. Analyze the exact one-line business idea supplied by the user. Do not reuse a previous answer, demo text, or generic startup risks.
+
+First extract the specific customer, product, business model, acquisition channel, geography, constraints, and maturity signals from the line. Then score only what is supported by that line. If information is missing, mark it as an assumption and lower confidence rather than inventing facts. Reward evidence such as paying customers, retention, revenue, pilots, narrow scope, and profitability. Penalize regulation, safety-critical claims, dependency concentration, unclear demand, high capital needs, and weak differentiation. Make every agent, timeline event, repair, comparison value, and final recommendation specific to the submitted idea.
 
 Return ONLY valid JSON (no markdown, no explanation, no code fences) with this exact structure:
 {
@@ -200,8 +202,33 @@ Return ONLY valid JSON (no markdown, no explanation, no code fences) with this e
   "finalRecommendation": "<2-3 sentence final recommendation, direct and actionable>"
 }`;
 
-export function getFallbackData(): AnalysisResult {
-  return {
+export function getFallbackData(plan = ''): AnalysisResult {
+  const normalizedPlan = plan.toLowerCase();
+  const has = (...terms: string[]) => terms.some(term => normalizedPlan.includes(term));
+
+  // Keep the offline experience useful when the LLM request is unavailable.
+  // These signals are intentionally transparent and deterministic, rather than
+  // returning the same demo analysis for every submitted plan.
+  const signals = [
+    has('health', 'medical', 'therapy', 'diagnos', 'patient') ? 14 : 0,
+    has('fintech', 'bank', 'payment', 'loan', 'crypto', 'investment') ? 12 : 0,
+    has('teen', 'minor', 'child', 'kids', 'student') ? 10 : 0,
+    has('subscription', 'monthly', 'saas') ? 5 : 0,
+    has('marketplace', 'platform', 'network') ? 4 : 0,
+    has('hardware', 'device', 'manufactur', 'supply chain', 'inventory') ? 9 : 0,
+    has('education', 'school', 'course', 'learning') ? 5 : 0,
+    has('regulated', 'compliance', 'legal', 'government') ? 8 : 0,
+    has('viral', 'social', 'community') ? 3 : 0,
+    has('enterprise', 'b2b', 'business') ? -4 : 0,
+    has('pilot', 'validated', 'revenue', 'paying customers', 'customers') ? -7 : 0,
+  ];
+  const riskScore = Math.max(18, Math.min(96, 58 + signals.reduce((sum, value) => sum + value, 0)));
+  const survival = Math.max(8, 100 - riskScore + 6);
+  const confidence = Math.min(94, 68 + Math.min(20, Math.floor(normalizedPlan.length / 80)));
+  const verdict = riskScore >= 78 ? 'Critical Failure Risk' : riskScore >= 58 ? 'High Risk' : riskScore >= 38 ? 'Moderate Risk' : 'Promising';
+  const verdictColor = riskScore >= 58 ? 'red' : riskScore >= 38 ? 'amber' : 'green';
+
+  const result: AnalysisResult = {
     riskScore: 72,
     survivalProbability: "34%",
     confidenceScore: "81%",
@@ -237,4 +264,50 @@ export function getFallbackData(): AnalysisResult {
     top3Improvements: ["90-day paid pilot dramatically de-risks product development investment", "Network effect architecture creates defensible and compounding advantage", "Dual-sourced supply chain eliminates largest operational single point of failure"],
     finalRecommendation: "Do not scale this plan in its current form. Invest 3-4 months and $50-80K in rigorous demand validation and competitive moat design before committing capital to full development. The underlying insight may be valuable, but the execution architecture needs fundamental restructuring."
   };
+
+  const focus = has('health', 'medical', 'therapy', 'patient') ? 'safety, clinical validation, and privacy' :
+    has('fintech', 'bank', 'payment', 'loan', 'crypto') ? 'trust, fraud prevention, and regulatory compliance' :
+    has('hardware', 'device', 'manufactur', 'inventory') ? 'manufacturing reliability, supply chain, and working capital' :
+    has('education', 'school', 'course', 'learning') ? 'learning outcomes, retention, and institutional adoption' :
+    has('marketplace', 'platform') ? 'liquidity, trust, and balancing both sides of the marketplace' :
+    'customer validation, distribution, and unit economics';
+
+  result.riskScore = riskScore;
+  result.survivalProbability = `${survival}%`;
+  result.confidenceScore = `${confidence}%`;
+  result.verdict = verdict;
+  result.verdictColor = verdictColor;
+  result.verdictSummary = `This plan's estimated risk is driven primarily by ${focus}. The offline analysis is scenario-sensitive and should be replaced by the full model response when the AI provider is available.`;
+  result.agents = result.agents.map((agent, index) => ({
+    ...agent,
+    threatTitle: `${agent.threatTitle} (${focus})`,
+    reasoning: `${agent.reasoning} For this scenario, the key lens is ${focus}.`,
+    impact: Math.max(15, Math.min(98, agent.impact + riskScore - 72 + (index % 2 === 0 ? 2 : -2))),
+    confidence: `${Math.max(55, Math.min(96, confidence + index - 3))}%`,
+  }));
+  result.timeline = result.timeline.map(event => ({
+    ...event,
+    title: `${event.title} in this ${focus} scenario`,
+    description: `${event.description} Monitor ${focus} closely.`
+  }));
+  result.repairs = result.repairs.map(repair => ({
+    ...repair,
+    issue: `${repair.issue} This is especially important for ${focus}.`,
+    fix: `${repair.fix} Prioritize evidence related to ${focus}.`,
+  }));
+  result.comparison = {
+    ...result.comparison,
+    original: { ...result.comparison.original, successProbability: `${Math.max(5, 100 - riskScore - 2)}%`, riskScore: `${riskScore}` },
+    repaired: { ...result.comparison.repaired, successProbability: `${Math.min(86, survival + 28)}%`, riskScore: `${Math.max(12, riskScore - 30)}` },
+  };
+  result.top3Failures = [
+    `${focus[0].toUpperCase()}${focus.slice(1)} are not yet sufficiently proven`,
+    `${result.top3Failures[1]} in this specific scenario`,
+    `${result.top3Failures[2]} given the plan's stated constraints`,
+  ];
+  result.finalRecommendation = riskScore >= 70
+    ? `Pause full-scale execution and run a focused validation sprint around ${focus}. Prove the riskiest assumption with real users, measurable outcomes, and a budget limit before committing further capital.`
+    : `Proceed with a measured pilot focused on ${focus}. Track retention, willingness to pay, and operational reliability before increasing spend or scope.`;
+
+  return result;
 }

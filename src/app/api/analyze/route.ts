@@ -2,16 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { SYSTEM_PROMPT, getFallbackData, AnalysisResult } from '@/lib/openrouter';
 
 export async function POST(req: NextRequest) {
-  const { plan } = await req.json();
+  const body = await req.json().catch(() => ({}));
+  const plan = typeof body.plan === 'string' ? body.plan.trim() : '';
 
-  if (!plan || typeof plan !== 'string') {
+  if (!plan) {
     return NextResponse.json({ error: 'Missing plan' }, { status: 400 });
   }
 
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
     console.warn('GROQ_API_KEY not set — returning fallback data');
-    return NextResponse.json(getFallbackData());
+    return NextResponse.json(getFallbackData(plan));
   }
 
   try {
@@ -22,13 +23,15 @@ export async function POST(req: NextRequest) {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`,
       },
+      signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
-        max_tokens: 4000,
-        temperature: 0.9,
+        model: 'openai/gpt-oss-20b',
+        max_tokens: 2800,
+        temperature: 0.7,
+        response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: `Analyze this plan with maximum critical rigor: "${plan}"` },
+          { role: 'user', content: `Evaluate this exact business idea. Every agent, score, timeline event, repair, and recommendation must refer to the idea below, not a generic startup. Business idea: ${plan}` },
         ],
       }),
     });
@@ -42,9 +45,12 @@ export async function POST(req: NextRequest) {
     const text: string = data.choices?.[0]?.message?.content ?? '';
     const clean = text.replace(/```json|```/g, '').trim();
     const result: AnalysisResult = JSON.parse(clean);
+    if (!Number.isInteger(result.riskScore) || !Array.isArray(result.agents) || result.agents.length < 5 || !result.verdict) {
+      throw new Error('Groq returned incomplete analysis JSON');
+    }
     return NextResponse.json(result);
   } catch (err) {
     console.error('Analysis error:', err);
-    return NextResponse.json(getFallbackData());
+    return NextResponse.json(getFallbackData(plan));
   }
 }
